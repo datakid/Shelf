@@ -77,7 +77,7 @@
     </section>
     <section>
       <h3 class="label">GitHub token</h3>
-      <p>GitHub allows 60 requests an hour without a token and 5,000 with one. A fine-grained token with read-only access to public repositories is enough; it needs no other permissions.</p>
+      <p>Optional. Without a token, Shelf also checks a public mirror (ungh.cc) to stay within GitHub’s 60 requests an hour. A token raises that to 5,000. A fine-grained token with read-only access to public repositories is enough; it needs no other permissions.</p>
       <form id="tform" class="field">
         <input id="token" type="password" autocomplete="off" spellcheck="false" placeholder="github_pat_…" aria-label="GitHub token">
         <button class="btn">Save</button>

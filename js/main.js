@@ -1,6 +1,7 @@
 (() => {
   const CFG = window.STORE;
   const API = 'https://api.github.com/';
+  const MIRROR = 'https://ungh.cc/';
   const TTL = 9e5;
   const DAY = 864e5;
   const KEEP = 15;
@@ -23,7 +24,7 @@
     android: '<path fill-rule="evenodd" d="M4.5 17.5a7.5 7.5 0 0 1 15 0zM8.5 14a1 1 0 1 0 2 0 1 1 0 0 0-2 0zm5 0a1 1 0 1 0 2 0 1 1 0 0 0-2 0z"/><path d="M8 11.5 6.5 9M16 11.5 17.5 9" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>'
   };
   const S = { q: '', plat: null, host: null, open: null, tag: null, chan: 'all', vq: '', ready: false, busy: false, next: false, y: 0, pick: null, dir: 0, foc: 0 };
-  const net = { ok: 0, fail: 0, wait: 0, t: 0, until: 0, reset: 0, out: 0, left: Infinity, cap: 0, bad: false };
+  const net = { ok: 0, alt: 0, fail: 0, wait: 0, t: 0, until: 0, reset: 0, out: 0, left: Infinity, cap: 0, bad: false };
   let APPS = [], VIS = [], sig = '', shown = '', mode = 'auto';
 
   const root = document.documentElement;
@@ -81,7 +82,7 @@
   const MAKERS = CFG.makers || [];
   const maker = repo => MAKERS.find(m => lc(m.user) === lc(repo.split('/')[0]));
   const COPY = '<svg class="s ok" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg><svg class="s cp" viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>';
-  const nav = (i, n) => n > 1 ? `<span class="nav">${[-1, 1].map(d => `<button class="tool" data-go="${d}" aria-label="${d < 0 ? 'Previous' : 'Next'} app" data-tip="${d < 0 ? 'Previous' : 'Next'} app"><svg class="s" viewBox="0 0 24 24" aria-hidden="true"><path d="${ARROW[d]}"/></svg></button>`).join(`<span class="label">${i + 1} / ${n}</span>`)}</span>` : '';
+  const nav = (i, n, big) => n > 1 ? `<span class="nav">${[-1, 1].map(d => `<button class="tool" data-go="${d}" aria-label="${d < 0 ? 'Previous' : 'Next'} app"${big ? '' : ` data-tip="${d < 0 ? 'Previous' : 'Next'} app"`}><svg class="s" viewBox="0 0 24 24" aria-hidden="true"><path d="${ARROW[d]}"/></svg></button>`).join(big && n <= 10 ? `<span class="label track" style="--n:${n};--i:${i}" role="img" aria-label="${i + 1} of ${n}"></span>` : `<span class="label">${i + 1} / ${n}</span>`)}</span>` : '';
   const refocus = el => { if (S.foc) el.querySelector(`[data-go="${S.foc}"]`)?.focus({ preventScroll: true }); S.foc = 0; };
   const mono = s => {
     const w = s.replace(/([a-z])([A-Z])/g, '$1 $2').match(/[A-Za-z0-9]+/g) || ['?'];
@@ -171,6 +172,25 @@
     if ((r.status === 403 || r.status === 429) && +left === 0) net.until = r.headers.get('x-ratelimit-reset') * 1000;
   };
 
+  // Token-free fallback: a public GitHub mirror, reshaped to match the REST API.
+  async function mirror(path) {
+    const [route, query = ''] = path.split('?');
+    if (/(^|&)page=/.test(query)) return null;
+    const r = await fetch(MIRROR + route, { signal: typeof AbortSignal.timeout === 'function' ? AbortSignal.timeout(12000) : undefined });
+    if (!r.ok) throw r.status;
+    const j = await r.json();
+    const repo = x => ({ full_name: x.repo, description: x.description, pushed_at: x.pushedAt });
+    if (j.repo) return repo(j.repo);
+    if (Array.isArray(j.repos)) return j.repos.map(repo);
+    if (!Array.isArray(j.releases)) throw 0;
+    const base = 'https://github.com/' + route.split('/').slice(1, 3).join('/');
+    return j.releases.map(x => ({
+      tag_name: x.tag, name: x.name, draft: x.draft, prerelease: x.prerelease, published_at: x.publishedAt, created_at: x.createdAt, body: x.markdown,
+      html_url: `${base}/releases/tag/${encodeURIComponent(x.tag)}`, zipball_url: `${base}/archive/refs/tags/${encodeURIComponent(x.tag)}.zip`,
+      assets: (x.assets || []).map(a => ({ name: decodeURIComponent(a.downloadUrl.split('/').pop()), state: 'uploaded', size: a.size, download_count: a.downloadCount, browser_download_url: a.downloadUrl }))
+    }));
+  }
+
   async function gh(path, slim, o = {}) {
     const key = 'gh:' + path, tk = token();
     let c = null;
@@ -187,9 +207,28 @@
     const fresh = c && !o.force && age < TTL;
     const idle = c && o.mark && c.m === o.mark && !c.d?.length && age < DAY && !o.force;
     if (fresh || idle) return keep();
-    if (net.until > Date.now()) { net.fail++; return keep(); }
-    if (o.low && net.left - net.out <= (o.force ? 0 : KEEP)) { net.wait++; return keep(); }
     const save = v => { v.schema = 2; store.set(key, JSON.stringify(v)); net.ok++; net.t = Date.now(); return v.d; };
+    let tried = false;
+    const backup = async () => {
+      if (tried) return null;
+      tried = true;
+      try {
+        const raw = await mirror(path);
+        if (!raw) return null;
+        const d = slim(raw);
+        // The mirror can lag, so cached rows it does not list are kept.
+        if (Array.isArray(d) && Array.isArray(c?.d)) {
+          const id = x => x.tag || x.repo, seen = new Set(d.map(id));
+          d.push(...c.d.filter(x => id(x) && !seen.has(id(x))));
+        }
+        net.alt++;
+        return save({ t: Date.now(), m: o.mark, d });
+      } catch { return null; }
+    };
+    // Without a token, discovery uses the mirror so GitHub's 60 requests go to known apps.
+    if (o.low && !tk) { const d = await backup(); if (d) return d; }
+    if (net.until > Date.now()) { const d = await backup(); if (d) return d; net.fail++; return keep(); }
+    if (o.low && net.left - net.out <= (o.force ? 0 : KEEP)) { const d = await backup(); if (d) return d; net.wait++; return keep(); }
     const call = auth => fetch(API + path, { signal: typeof AbortSignal.timeout === 'function' ? AbortSignal.timeout(25000) : undefined, headers: { Accept: 'application/vnd.github+json', ...(c?.e ? { 'If-None-Match': c.e } : {}), ...(auth && tk ? { Authorization: 'Bearer ' + tk } : {}) } });
     net.out++;
     try {
@@ -201,6 +240,8 @@
       if (!r.ok) throw r.status;
       return save({ t: Date.now(), e: r.headers.get('etag'), m: o.mark, d: slim(await r.json()) });
     } catch {
+      const d = await backup();
+      if (d) return d;
       net.fail++;
       return keep();
     } finally {
@@ -211,7 +252,7 @@
   async function pool(items, fn) {
     const out = [];
     let i = 0;
-    await Promise.all(Array.from({ length: Math.min(6, items.length) }, async () => {
+    await Promise.all(Array.from({ length: Math.min(10, items.length) }, async () => {
       while (i < items.length) { const k = i++; out[k] = await fn(items[k]); }
     }));
     return out;
@@ -418,6 +459,57 @@
     b.setAttribute('aria-label', a && !r.pre ? `Download ${app.name} ${r.tag} for ${PLAT[a.p]}` : `View ${app.name}`);
   }
 
+  const GLIDE = 'cubic-bezier(.2,.85,.25,1)', SPRING = 'cubic-bezier(.3,1.22,.45,1)';
+
+  // Where each shelf icon is right now, including mid-flight, so fast clicks never jump.
+  function pose() {
+    const shelf = $('.shelf', hero);
+    if (!shelf) return null;
+    shelf.querySelectorAll('.gone').forEach(x => x.remove());
+    return new Map([...shelf.querySelectorAll('a')].map(el => {
+      const s = getComputedStyle(el), [x, y = 0] = s.translate === 'none' ? [0] : s.translate.split(' ').map(parseFloat);
+      return [el.hash, { el, left: el.offsetLeft, top: el.offsetTop, x: el.offsetLeft + x, y: el.offsetTop + el.offsetHeight + y, w: el.offsetWidth * (parseFloat(s.scale) || 1), r: parseFloat(s.rotate) || 0, o: +s.opacity }];
+    }));
+  }
+
+  function slide(els, d) {
+    if (reduced.matches) return;
+    els.filter(Boolean).forEach((el, i) => el.animate([{ opacity: 0, transform: `translate3d(${d * 34}px,0,0)` }, { opacity: 1, transform: 'none' }], { duration: 420, delay: i * 32, easing: GLIDE, fill: 'backwards' }));
+  }
+
+  function carousel(before, ghosts, hue, d) {
+    const shelf = $('.shelf', hero);
+    const rows = [...shelf.querySelectorAll('a')].map(el => ({ el, p: before.get(el.hash), x: el.offsetLeft, y: el.offsetTop + el.offsetHeight, w: el.offsetWidth, r: el.classList.contains('lean') ? -12 : 0 }));
+    for (const { el, p, x, y, w, r } of rows) {
+      el.fly?.cancel();
+      const from = p ? { translate: `${p.x - x}px ${p.y - y}px`, scale: p.w / w, rotate: p.r + 'deg', opacity: p.o } : { translate: `${d * 80}px 0px`, scale: .7, rotate: r + d * 14 + 'deg', opacity: 0 };
+      el.fly = el.animate([from, { translate: '0px 0px', scale: 1, rotate: r + 'deg', opacity: 1 }], { duration: 560, easing: SPRING });
+    }
+    for (const g of ghosts) {
+      shelf.append(g);
+      g.animate([{ opacity: 1 }, { opacity: 0, translate: `${-d * 70}px 0px`, scale: .7 }], { duration: 280, easing: 'ease-out', fill: 'forwards' }).onfinish = () => g.remove();
+    }
+    const veil = document.createElement('i');
+    veil.className = 'veil hue';
+    veil.style.setProperty('--h', hue);
+    hero.append(veil);
+    veil.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 520, easing: 'ease-out', fill: 'forwards' }).onfinish = () => veil.remove();
+    slide([$('h1', hero), $('.lead', hero), $('.acts', hero)], d);
+  }
+
+  function reflow(change) {
+    if (reduced.matches || S.open) return change();
+    const at = () => { const o = list.getBoundingClientRect(); return new Map(APPS.filter(a => !a.li.hidden).map(a => { const b = a.li.getBoundingClientRect(); return [a, [b.left - o.left, b.top - o.top]]; })); };
+    const before = at();
+    change();
+    APPS.forEach(a => a.li.fly?.cancel());
+    for (const [a, [x, y]] of at()) {
+      const p = before.get(a), dx = p && p[0] - x, dy = p && p[1] - y;
+      if (p && Math.abs(dx) + Math.abs(dy) < 6) continue;
+      a.li.fly = a.li.animate([p ? { transform: `translate3d(${dx}px,${dy}px,0)` } : { opacity: 0, transform: 'scale(.95)' }, { opacity: 1, transform: 'none' }], { duration: p ? 440 : 320, easing: GLIDE });
+    }
+  }
+
   function feature() {
     const n = VIS.length, i = Math.max(0, VIS.findIndex(x => x.id === S.pick)), a = VIS[i];
     if (!a || hero.hidden) return;
@@ -427,16 +519,26 @@
     hero.classList.remove('loading');
     hero.style.setProperty('--h', a.hue);
     const qp = `<button class="more qr-open" data-send="${a.id}" aria-haspopup="dialog" title="Scan or copy link" aria-label="QR code for ${esc(a.name)} ${esc(r.tag)}">${QRI}</button>`;
-    const html = `<div class="step"><p class="label">${r.pre ? 'Pre-release' : i ? 'Released' : 'Latest release'} · ${date(r.date)}</p>${nav(i, n)}</div><div><h1><a href="${to}">${esc(a.name)}</a></h1>${
+    const html = `<div class="step"><p class="label">${r.pre ? 'Pre-release' : i ? 'Released' : 'Latest release'} · ${date(r.date)}</p>${nav(i, n, true)}</div><div class="pitch"><h1><a href="${to}">${esc(a.name)}</a></h1>${
       a.about ? `<p class="lead">${esc(a.about)}</p>` : ''}<div class="acts">${
       f ? `<a class="cta" href="${esc(f.u)}">${glyph(f.p)}Get ${ARCHIVES.includes(ext(f.n)) ? ext(f.n).slice(1).toUpperCase() + ' · ' : ''}${esc(r.tag)} for ${PLAT[f.p]}</a><a class="more" href="${to}">All versions</a>${qp}`
         : `<a class="cta" href="${to}">View ${esc(r.tag)}</a><span class="plats">${a.platforms.map(glyph).join('')}</span>${qp}`
     }</div></div><div class="shelf">${stand(b, 'm')}${stand(a, 'l')}${stand(c, 'm lean')}</div>`;
     if (html === shown) return;
     shown = html;
-    hero.style.setProperty('--d', S.dir);
+    const d = S.dir, hue = S.hue, before = d && !reduced.matches ? pose() : null;
+    const stay = new Set([a, b, c].filter(Boolean).map(x => `#/${x.id}`));
+    const ghosts = [...before || []].filter(([k]) => !stay.has(k)).map(([, p]) => {
+      const g = p.el.cloneNode(true);
+      g.classList.add('gone');
+      g.inert = true;
+      g.style.cssText = `position:absolute;margin:0;left:${p.left}px;top:${p.top}px`;
+      return g;
+    });
+    S.hue = a.hue;
     S.dir = 0;
     patch(hero, html);
+    if (before) carousel(before, ghosts, hue, d);
     refocus(hero);
   }
 
@@ -473,6 +575,7 @@
     S.qp = null;
     rail(app);
     detail(app);
+    if (push && !reduced.matches) $('.rel', page).animate([{ opacity: .2, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], { duration: 340, easing: GLIDE });
     const box = $('.rel', page);
     if (push && !$('.version-picker', page).offsetWidth && (box.getBoundingClientRect().top < 65 || box.getBoundingClientRect().top > innerHeight - 150)) box.scrollIntoView({ block: 'start' });
   }
@@ -691,7 +794,10 @@
       li.className = 'app hue';
       li.style.cssText = `--h:${app.hue};--i:${i}`;
       patch(li, `<a class="tile" href="#/${app.id}">${ico(app)}<span class="name">${esc(app.name)}</span><span class="brief">${esc(app.about)}</span><span class="tech">${esc(app.stack || app.repo.split('/')[0])}</span></a><a class="gh" href="https://github.com/${esc(app.repo)}" target="_blank" rel="noopener" data-tip="${esc(app.repo)}" aria-label="Repository ${esc(app.repo)}">${GH}</a><div class="hits"></div><div class="foot"><span class="plats" role="img" aria-label="${app.platforms.map(p => PLAT[p]).join(', ')}">${app.platforms.map(glyph).join('')}</span><span class="ver">${esc(r.tag)}</span><a class="quick"></a></div>`, '.hits');
-      if (!li.isConnected) list.append(li);
+      if (!li.isConnected) {
+        list.append(li);
+        if (!reduced.matches) li.animate([{ opacity: 0, transform: 'translateY(22px) scale(.97)' }, { opacity: 1, transform: 'none' }], { duration: 520, delay: Math.min(i, 8) * 38, easing: GLIDE, fill: 'backwards' });
+      }
       cell(app);
     });
     previous.forEach(li => li.remove());
@@ -713,7 +819,7 @@
   function status() {
     const lim = net.until > Date.now();
     const base = !net.t ? 'GitHub unreachable' : (net.fail ? (net.ok ? 'Partly synced ' : 'Saved copy ') : 'Synced ') + stamp(net.t);
-    const text = (lim ? (net.t ? base + ' · limit resets ' : 'GitHub limit resets ') + stamp(net.until) : net.bad ? base + ' · token rejected' : base) + (net.wait ? ` · ${net.wait} more to check` : '');
+    const text = (lim ? (net.t ? base + ' · limit resets ' : 'GitHub limit resets ') + stamp(net.until) : net.bad ? base + ' · token rejected' : base) + (net.alt ? ' · using public mirror' : '') + (net.wait ? ` · ${net.wait} more to check` : '');
     $('#state').textContent = text;
     $('#when').textContent = net.t ? stamp(net.t) : 'Sync';
     syncBtn.dataset.tip = text;
@@ -725,7 +831,7 @@
     S.busy = true;
     root.classList.add('busy');
     syncBtn.disabled = true;
-    Object.assign(net, { ok: 0, fail: 0, wait: 0, left: net.reset > Date.now() ? net.left : Infinity, cap: 0, bad: false });
+    Object.assign(net, { ok: 0, alt: 0, fail: 0, wait: 0, left: net.reset > Date.now() ? net.left : Infinity, cap: 0, bad: false });
     try {
       const now = await collect({ force });
       if (net.fail || net.wait) {
@@ -811,8 +917,7 @@
     S.pick = S.qp = null;
     S.plat = b.dataset.p && S.plat !== b.dataset.p ? b.dataset.p : null;
     for (const x of b.parentNode.children) x.setAttribute('aria-pressed', (x.dataset.p || null) === S.plat);
-    update();
-    APPS.forEach(app => { app.li.fingerprint = null; cell(app); });
+    reflow(() => { update(); APPS.forEach(app => { app.li.fingerprint = null; cell(app); }); });
     list.classList.add('again');
 
   });
@@ -874,8 +979,30 @@
   q.addEventListener('input', () => {
     S.q = q.value;
     if (S.open) location.hash = '#/';
-    update();
+    reflow(update);
   });
+
+  // Pointer light on cards and a gentle tilt on the shelf, at most once per frame.
+  let ray = 0, point;
+  const track = e => {
+    if (e.pointerType !== 'mouse' || reduced.matches) return;
+    point = e;
+    ray ||= requestAnimationFrame(() => {
+      ray = 0;
+      const card = point.target.closest?.('.app');
+      if (card) {
+        const b = card.getBoundingClientRect();
+        card.style.setProperty('--mx', point.clientX - b.left + 'px');
+        card.style.setProperty('--my', point.clientY - b.top + 'px');
+        return;
+      }
+      const shelf = $('.shelf', hero), b = hero.getBoundingClientRect();
+      if (shelf && hero.contains(point.target)) shelf.style.transform = `perspective(900px) rotateX(${((point.clientY - b.top) / b.height - .5) * -9}deg) rotateY(${((point.clientX - b.left) / b.width - .5) * 14}deg)`;
+    });
+  };
+  list.addEventListener('pointermove', track, { passive: true });
+  hero.addEventListener('pointermove', track, { passive: true });
+  hero.addEventListener('pointerleave', () => { cancelAnimationFrame(ray); ray = 0; const s = $('.shelf', hero); if (s) s.style.transform = ''; });
 
   document.addEventListener('click', e => {
     const g = e.target.closest('[data-go]');
@@ -928,7 +1055,12 @@
     const id = location.hash.replace(/^#\/?/, '').split('/')[0];
     const next = APPS.find(a => a.id === id);
     const app = next || S.open;
-    if (!app || !!next === !!S.open || reduced.matches) return route();
+    if (!app || !!next === !!S.open || reduced.matches) {
+      const d = S.dir;
+      route();
+      if (d && S.open) slide([$('.phead .ico', page), $('.phead h1', page)?.parentNode, $('.split', page)], d);
+      return;
+    }
     const entering = !!next;
     if (!document.startViewTransition) {
       route();
