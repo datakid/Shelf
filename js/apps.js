@@ -21,6 +21,8 @@
       'datakid/quoin-m': { name: 'Quion M', hue: 157, icon: 'quionm', about: 'Power Query M workbench.' },
       'datakid/quoin-d': { name: 'Quion D', hue: 39, icon: 'quiond', about: 'DAX lab.' },
       'datakid/quoin-v': { name: 'Quion V', hue: 254, icon: 'quionv', about: 'VBA inspector and sandbox.' },
+      'datakid/bootloom': { name: 'Bootloom', hue: 172, icon: 'bootloom', about: 'Check boot images and put them on a multiboot drive.' },
+      'datakid/graft': { name: 'Graft', hue: 12, icon: 'graft', about: 'Move an installed Windows 11 system to another disk.' },
       'datakid/floe': floe,
       'datakid/polars-desktop-demo': floe,
       'datakid/duckbench-2': {
