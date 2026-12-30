@@ -17,6 +17,10 @@
     seed: ['datakid/floe', 'datakid/duckbench-2', 'datakid/duckbench-tauri', 'datakid/contact-flow', 'datakid/ps-tools-', 'nickburser122/tacit'],
     seeded: '2026-12-04',
     tune: {
+      'datakid/quoin-launcher': { name: 'Quoin Launcher', hue: 40, icon: 'quoin', about: 'Launcher for Quion M, D and V.' },
+      'datakid/quoin-m': { name: 'Quion M', hue: 157, icon: 'quionm', about: 'Power Query M workbench.' },
+      'datakid/quoin-d': { name: 'Quion D', hue: 39, icon: 'quiond', about: 'DAX lab.' },
+      'datakid/quoin-v': { name: 'Quion V', hue: 254, icon: 'quionv', about: 'VBA inspector and sandbox.' },
       'datakid/floe': floe,
       'datakid/polars-desktop-demo': floe,
       'datakid/duckbench-2': {
