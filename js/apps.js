@@ -17,12 +17,12 @@
     seed: ['datakid/floe', 'datakid/duckbench-2', 'datakid/duckbench-tauri', 'datakid/contact-flow', 'datakid/ps-tools-', 'nickburser122/tacit'],
     seeded: '2026-12-04',
     tune: {
-      'datakid/quoin-launcher': { name: 'Quoin Launcher', hue: 40, icon: 'quoin', about: 'Launcher for Quion M, D and V.' },
-      'datakid/quoin-m': { name: 'Quion M', hue: 157, icon: 'quionm', about: 'Power Query M workbench.' },
-      'datakid/quoin-d': { name: 'Quion D', hue: 39, icon: 'quiond', about: 'DAX lab.' },
-      'datakid/quoin-v': { name: 'Quion V', hue: 254, icon: 'quionv', about: 'VBA inspector and sandbox.' },
-      'datakid/bootloom': { name: 'Bootloom', hue: 172, icon: 'bootloom', about: 'Check boot images and put them on a multiboot drive.' },
-      'datakid/graft': { name: 'Graft', hue: 12, icon: 'graft', about: 'Move an installed Windows 11 system to another disk.' },
+      'datakid/quoin-launcher': { name: 'Quoin Launcher', hue: 40, about: 'Launcher for Quion M, D and V.' },
+      'datakid/quoin-m': { name: 'Quion M', hue: 157, about: 'Power Query M workbench.' },
+      'datakid/quoin-d': { name: 'Quion D', hue: 39, about: 'DAX lab.' },
+      'datakid/quoin-v': { name: 'Quion V', hue: 254, about: 'VBA inspector and sandbox.' },
+      'datakid/bootloom': { name: 'Bootloom', hue: 172, about: 'Check boot images and put them on a multiboot drive.' },
+      'datakid/graft': { name: 'Graft', hue: 12, about: 'Move an installed Windows 11 system to another disk.' },
       'datakid/floe': floe,
       'datakid/polars-desktop-demo': floe,
       'datakid/duckbench-2': {
@@ -49,9 +49,8 @@
         more: 'Offline, keyboard-driven Android launcher with fuzzy app search, contact and system-settings lookup, file search, clipboard history, snippets and quick actions, built natively with Kotlin and Android platform APIs.',
         stack: 'Kotlin + Android SDK', engine: 'Android APIs'
       },
-      'datakid/wick': { hue: 12, icon: 'wick' },
       'datakid/ps-tools-': {
-        name: 'PS Tools', hue: 255, icon: 'pstools', pack: 'windows',
+        name: 'PS Tools', hue: 255, pack: 'windows',
         about: 'Explorer right-click toolkit, 400 PowerShell commands.',
         more: 'Windows Explorer productivity and administration toolkit with searchable right-click actions, PowerShell and CMD execution, script automation, command history and a searchable library of 400 PowerShell commands, built with C# and WinForms on .NET Framework.',
         stack: 'C# + WinForms', engine: '.NET / PowerShell'

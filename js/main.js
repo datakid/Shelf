@@ -69,7 +69,10 @@
   };
   const glyph = p => `<svg class="g" viewBox="0 0 24 24" aria-hidden="true">${G[p]}</svg>`;
   const ICONS = window.ICONS || {};
-  const ico = app => ICONS[app.icon]
+  const LOGOS = window.LOGOS || {};
+  const ico = app => !ICONS[app.icon] && LOGOS[lc(app.repo)]
+    ? `<span class="ico art" aria-hidden="true"><img src="${esc(LOGOS[lc(app.repo)])}" alt=""></span>`
+    : ICONS[app.icon]
     ? `<span class="ico art" aria-hidden="true"><svg viewBox="0 0 64 64">${ICONS[app.icon]}</svg></span>`
     : `<span class="ico art" style="--h:${app.hue}" aria-hidden="true"><svg viewBox="0 0 64 64"><rect width="64" height="64" fill="hsl(${app.hue} 54% 40%)"/><circle cx="10" cy="4" r="42" fill="white" opacity=".1"/><text x="32" y="42" font-size="28" font-weight="650" text-anchor="middle" fill="white">${esc(app.mono)}</text></svg></span>`;
   const GH = '<svg class="g" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 0 0-3.2 19.5c.5.1.7-.2.7-.5v-1.7c-2.8.6-3.4-1.3-3.4-1.3-.4-1.2-1.1-1.5-1.1-1.5-.9-.6.1-.6.1-.6 1 .1 1.5 1 1.5 1 .9 1.5 2.3 1.1 2.9.8.1-.6.3-1.1.6-1.3-2.2-.3-4.6-1.1-4.6-5 0-1.1.4-2 1-2.7-.1-.2-.4-1.3.1-2.7 0 0 .8-.3 2.8 1a9.6 9.6 0 0 1 5 0c1.9-1.3 2.8-1 2.8-1 .5 1.4.2 2.4.1 2.7.6.7 1 1.6 1 2.7 0 3.9-2.3 4.7-4.6 5 .4.3.7.9.7 1.9V21c0 .3.2.6.7.5A10 10 0 0 0 12 2z"/></svg>';
