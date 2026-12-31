@@ -259,7 +259,7 @@
   }
 
   const slimRepo = r => ({ repo: r.full_name, about: r.description, pushed: r.pushed_at });
-  const slimRepos = d => d.filter(r => !r.fork && !r.archived).map(slimRepo);
+  const slimRepos = d => d.filter(r => !r.archived).map(slimRepo);
   const slimReleases = d => d.map(r => r.draft || !r.assets?.some(a => RANK.includes(ext(a.name))) ? { draft: true } : ({
     tag: r.tag_name, name: r.name, pre: r.prerelease, date: r.published_at || r.created_at,
     body: r.body, url: r.html_url, zip: r.zipball_url,
