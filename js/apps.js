@@ -12,9 +12,9 @@
       { user: 'datakid', tag: 'Main' },
       { user: 'nickburser122', tag: 'Alt' }
     ],
-    repos: ['nickburser122/tacit'],
+    repos: ['nickburser122/tacit', 'datakid/wick'],
     hide: ['datakid/static-store'],
-    seed: ['datakid/floe', 'datakid/duckbench-2', 'datakid/duckbench-tauri', 'datakid/contact-flow', 'datakid/ps-tools-', 'nickburser122/tacit'],
+    seed: ['datakid/floe', 'datakid/duckbench-2', 'datakid/duckbench-tauri', 'datakid/contact-flow', 'datakid/ps-tools-', 'nickburser122/tacit', 'datakid/wick'],
     seeded: '2026-12-04',
     tune: {
       'datakid/quoin-launcher': { name: 'Quoin Launcher', hue: 40, icon: 'quoin', about: 'Launcher for Quion M, D and V.' },
@@ -49,6 +49,7 @@
         more: 'Offline, keyboard-driven Android launcher with fuzzy app search, contact and system-settings lookup, file search, clipboard history, snippets and quick actions, built natively with Kotlin and Android platform APIs.',
         stack: 'Kotlin + Android SDK', engine: 'Android APIs'
       },
+      'datakid/wick': { name: 'Wick', hue: 12, icon: 'wick', about: 'Offline keyboard-first Android launcher.', stack: 'Kotlin + Android SDK', engine: 'Android APIs' },
       'datakid/ps-tools-': {
         name: 'PS Tools', hue: 255, icon: 'pstools', pack: 'windows',
         about: 'Explorer right-click toolkit, 400 PowerShell commands.',
