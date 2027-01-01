@@ -5,23 +5,28 @@
   const TTL = 9e5;
   const DAY = 864e5;
   const KEEP = 15;
-  const PLAT = { windows: 'Windows', macos: 'macOS', linux: 'Linux', android: 'Android', other: 'Other files' };
+  const PLAT = { windows: 'Windows', macos: 'macOS', linux: 'Linux', android: 'Android', other: 'Other', extra: 'Extra files' };
   const KNOWN = ['windows', 'macos', 'linux', 'android'];
+  const KINDS = [...KNOWN, 'other'];
+  const SCHEMA = 3;
   const PACKAGES = {
     windows: ['.exe', '.msi', '.msix', '.msixbundle', '.appx', '.appxbundle'],
     macos: ['.dmg', '.pkg'],
     linux: ['.appimage', '.deb', '.rpm', '.flatpak', '.flatpakref', '.snap', '.pkg.tar.zst', '.pkg.tar.xz', '.pkg.tar.gz', '.appimage.zst', '.appimage.gz', '.run', '.flatpakbundle'],
     android: ['.apk']
   };
-  const ARCHIVES = ['.zip', '.7z', '.tar.gz', '.tgz', '.tar.xz', '.txz', '.tar.bz2', '.tbz2', '.tar.zst', '.tzst', '.tar', '.tar.lz4', '.tar.bz', '.tbz'];
+  const ARCHIVES = ['.zip', '.7z', '.tar.gz', '.tgz', '.tar.xz', '.txz', '.tar.bz2', '.tbz2', '.tar.zst', '.tzst', '.tar', '.tar.lz4', '.tar.bz', '.tbz', '.rar'];
   const RANK = [...Object.values(PACKAGES).flat(), ...ARCHIVES];
+  const NOISE = /\.(sha\d+(sums?)?|md5(sums?)?|asc|sig|sigstore|minisig|pem|crt|cer|intoto|sbom|spdx|blockmap|ya?ml|jsonl?|xml|toml|txt|md|log|pdb|dsym|map|csv|png|jpe?g|gif|webp|svg)$/i;
+  const SUPPORT = /\b(source(code)?|sources|src|nosrc|debug|dbg|dbgsym|debuginfo|debugsource|debugsymbols|symbols?|syms|pdb|dsym|sbom|sig|signatures?|checksums?|sha\d+(sums?)?|sourcemaps?|androidtest|deltas?|patch(es)?)\b/;
   const ARROW = { '-1': 'M19 12H5m6-6-6 6 6 6', 1: 'M5 12h14m-6-6 6 6-6 6' };
   const MODES = ['auto', 'light', 'dark'];
   const G = {
     windows: '<path d="M3 5.4 10.6 4.3v7.2H3zM11.6 4.2 21 2.9v8.6h-9.4zM3 12.5h7.6v7.2L3 18.6zM11.6 12.5H21v8.6l-9.4-1.3z"/>',
     macos: '<path d="M16.4 12.6c0-2 1.6-3 1.7-3c-.9-1.4-2.4-1.6-2.9-1.6c-1.2-.1-2.4.7-3 .7s-1.6-.7-2.6-.7c-1.3 0-2.6.8-3.3 2c-1.4 2.4-.4 6 1 8c.7 1 1.5 2.1 2.5 2c1 0 1.4-.6 2.6-.6s1.5.6 2.6.6s1.8-1 2.4-2c.8-1.1 1.1-2.2 1.1-2.2s-2.1-.8-2.1-3.2zM14.5 6.4c.6-.7 1-1.7.9-2.7c-.9 0-1.9.6-2.5 1.3c-.6.6-1 1.6-.9 2.6c1 .1 1.9-.5 2.5-1.2z"/>',
     linux: '<path fill-rule="evenodd" d="M12 2.8c-2.1 0-3.5 1.7-3.5 4 0 1.7-.7 2.8-1.7 4.4C5.7 13.1 5 14.9 5 16.9c0 2.6 2.7 4.3 7 4.3s7-1.7 7-4.3c0-2-.7-3.8-1.8-5.7-1-1.6-1.7-2.7-1.7-4.4 0-2.3-1.4-4-3.5-4zM12 10.4c1.6 0 3 2.4 3 5.2 0 1.9-1.3 2.9-3 2.9s-3-1-3-2.9c0-2.8 1.4-5.2 3-5.2z"/>',
-    android: '<path fill-rule="evenodd" d="M4.5 17.5a7.5 7.5 0 0 1 15 0zM8.5 14a1 1 0 1 0 2 0 1 1 0 0 0-2 0zm5 0a1 1 0 1 0 2 0 1 1 0 0 0-2 0z"/><path d="M8 11.5 6.5 9M16 11.5 17.5 9" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>'
+    android: '<path fill-rule="evenodd" d="M4.5 17.5a7.5 7.5 0 0 1 15 0zM8.5 14a1 1 0 1 0 2 0 1 1 0 0 0-2 0zm5 0a1 1 0 1 0 2 0 1 1 0 0 0-2 0z"/><path d="M8 11.5 6.5 9M16 11.5 17.5 9" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>',
+    other: '<path d="M4 8.2 12 4l8 4.2v7.6L12 20l-8-4.2zM4 8.2l8 4.2 8-4.2M12 12.4V20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>'
   };
   const S = { q: '', plat: null, host: null, open: null, tag: null, chan: 'all', vq: '', ready: false, busy: false, next: false, y: 0, pick: null, dir: 0, foc: 0 };
   const net = { ok: 0, alt: 0, fail: 0, wait: 0, t: 0, until: 0, reset: 0, out: 0, left: Infinity, cap: 0, bad: false };
@@ -59,10 +64,10 @@
   const rank = a => { const i = PACKAGES[a.p]?.indexOf(ext(a.n)); return i >= 0 ? i : 10; };
   const preference = a => {
     const cpu = arch(a.n);
-    const target = (S.host === a.p && S.cpu) || (['windows', 'linux'].includes(a.p) ? 'x64' : 'arm64');
+    const target = (S.host === a.p && S.cpu) || (['windows', 'linux', 'other'].includes(a.p) ? 'x64' : 'arm64');
     return (a.k ? 100 : 0) + (cpu === 'universal' ? 30 : !cpu ? 15 : cpu === target ? 28 : 0) + (/\bfull\b/i.test(slug(a.n)) ? 3 : 0) - rank(a);
   };
-  const byRank = (x, y) => x.p === 'other' ? x.n.localeCompare(y.n) : preference(y) - preference(x) || y.s - x.s || x.n.localeCompare(y.n);
+  const byRank = (x, y) => x.p === 'extra' ? x.n.localeCompare(y.n) : preference(y) - preference(x) || y.s - x.s || x.n.localeCompare(y.n);
   const ext = n => RANK.find(x => lc(n).endsWith(x)) || lc(n).match(/\.[a-z0-9]+$/)?.[0] || '';
   const latestOf = app => {
     return app.byPlatform[S.plat || S.host] || app.recommended[0];
@@ -98,11 +103,18 @@
     return s.length > 64 ? s.slice(0, 64).replace(/\s+\S*$/, '') + '…' : s;
   };
 
+  const strip = (text, repo, tune) => [repo.split('/')[1], tune.name].filter(Boolean).map(slug).filter(s => s.length >= 3).reduce((v, word) => v.replace(new RegExp(`\\b${word}\\b`, 'g'), ''), text);
+
+  function sortFile(a, repo, tune, release) {
+    const p = classify(a, repo, tune, release);
+    if (p !== 'other') return p;
+    return NOISE.test(a.n) || SUPPORT.test(`${strip(slug(a.n), repo, tune)} ${slug(a.label || '')}`) ? 'extra' : 'other';
+  }
+
   function classify(a, repo, tune, release) {
     const n = slug(a.n.replace(/appimage/gi, 'appimage').replace(/([a-z])([A-Z])/g, '$1-$2'));
     const plain = slug(a.n);
-    const identity = [repo.split('/')[1], tune.name].filter(Boolean).map(slug).filter(s => s.length >= 3);
-    const residue = identity.reduce((v, word) => v.replace(new RegExp(`\\b${word}\\b`, 'g'), ''), n);
+    const residue = strip(n, repo, tune);
     const meta = slug(a.label || '');
     a.k = 0;
     const suffix = ext(a.n);
@@ -159,13 +171,15 @@
   };
 
   const best = r => {
-    const files = r.assets.filter(a => KNOWN.includes(a.p));
-    const kinds = [...new Set(files.map(a => a.p))];
-    const want = S.plat || S.host || (kinds.length === 1 ? kinds[0] : null);
+    const files = r.assets.filter(a => KINDS.includes(a.p));
+    const kinds = KNOWN.filter(p => files.some(a => a.p === p));
+    const want = S.plat || S.host || (kinds.length === 1 ? kinds[0] : kinds.length ? null : 'other');
     return want ? files.filter(a => a.p === want).sort(byRank)[0] : null;
   };
 
   const quota = r => {
+    const pause = +r.headers.get('retry-after') || 0;
+    if (pause && (r.status === 403 || r.status === 429)) net.until = Math.max(net.until, Date.now() + pause * 1000);
     const left = r.headers.get('x-ratelimit-remaining');
     if (left == null) return;
     net.left = Math.min(net.left, +left);
@@ -175,7 +189,6 @@
     if ((r.status === 403 || r.status === 429) && +left === 0) net.until = r.headers.get('x-ratelimit-reset') * 1000;
   };
 
-  // Token-free fallback: a public GitHub mirror, reshaped to match the REST API.
   async function mirror(path) {
     const [route, query = ''] = path.split('?');
     if (/(^|&)page=/.test(query)) return null;
@@ -198,19 +211,21 @@
     const key = 'gh:' + path, tk = token();
     let c = null;
     try { c = JSON.parse(store.get(key)); } catch {}
-    if (SNAP[lc(key)] && (!c?.d?.length || c.t < SEEDT || c.schema !== 2)) {
+    if (SNAP[lc(key)] && (!c?.d?.length || c.t < SEEDT || c.schema !== SCHEMA)) {
       const seed = JSON.parse(SNAP[lc(key)]);
       const tags = new Set(seed.d.map(r => r.tag));
       if (Array.isArray(c?.d)) seed.d.push(...c.d.filter(r => r.tag && !tags.has(r.tag)));
       c = seed;
     }
-    const age = c ? Date.now() - c.t : Infinity;
+    const outdated = !!c && c.schema !== SCHEMA && /\/releases\?/.test(path);
+    if (outdated) delete c.e;
+    const age = c && !outdated ? Date.now() - c.t : Infinity;
     const keep = () => { if (c) net.t = Math.max(net.t, c.t); return c ? c.d : null; };
     if (o.stale) return keep();
     const fresh = c && !o.force && age < TTL;
     const idle = c && o.mark && c.m === o.mark && !c.d?.length && age < DAY && !o.force;
     if (fresh || idle) return keep();
-    const save = v => { v.schema = 2; store.set(key, JSON.stringify(v)); net.ok++; net.t = Date.now(); return v.d; };
+    const save = v => { v.schema = SCHEMA; store.set(key, JSON.stringify(v)); net.ok++; net.t = Date.now(); return v.d; };
     let tried = false;
     const backup = async () => {
       if (tried) return null;
@@ -219,7 +234,6 @@
         const raw = await mirror(path);
         if (!raw) return null;
         const d = slim(raw);
-        // The mirror can lag, so cached rows it does not list are kept.
         if (Array.isArray(d) && Array.isArray(c?.d)) {
           const id = x => x.tag || x.repo, seen = new Set(d.map(id));
           d.push(...c.d.filter(x => id(x) && !seen.has(id(x))));
@@ -228,7 +242,6 @@
         return save({ t: Date.now(), m: o.mark, d });
       } catch { return null; }
     };
-    // Without a token, discovery uses the mirror so GitHub's 60 requests go to known apps.
     if (o.low && !tk) { const d = await backup(); if (d) return d; }
     if (net.until > Date.now()) { const d = await backup(); if (d) return d; net.fail++; return keep(); }
     if (o.low && net.left - net.out <= (o.force ? 0 : KEEP)) { const d = await backup(); if (d) return d; net.wait++; return keep(); }
@@ -263,7 +276,7 @@
 
   const slimRepo = r => ({ repo: r.full_name, about: r.description, pushed: r.pushed_at });
   const slimRepos = d => d.filter(r => !r.archived).map(slimRepo);
-  const slimReleases = d => d.map(r => r.draft || !r.assets?.some(a => RANK.includes(ext(a.name))) ? { draft: true } : ({
+  const slimReleases = d => d.map(r => r.draft || !r.assets?.some(a => a.state === 'uploaded' && a.size > 0) ? { draft: true } : ({
     tag: r.tag_name, name: r.name, pre: r.prerelease, date: r.published_at || r.created_at,
     body: r.body, url: r.html_url, zip: r.zipball_url,
     assets: r.assets.filter(a => a.state === 'uploaded' && a.size > 0).map(a => ({ n: a.name, label: a.label, s: a.size, c: a.download_count, u: a.browser_download_url }))
@@ -276,7 +289,7 @@
       if (cached) {
         try {
           const saved = JSON.parse(cached);
-          if (saved.schema === 2 && saved.t >= SEEDT && saved.d?.some(row => row.assets?.length)) return;
+          if (saved.schema === SCHEMA && saved.t >= SEEDT && saved.d?.some(row => row.assets?.length)) return;
         } catch {}
       }
       try {
@@ -354,16 +367,20 @@
       const rel = r.rel.filter(x => {
         if (!x.tag || !Date.parse(x.date)) return false;
         x.pre = !!x.pre || /(?:^|[^a-z])(alpha|beta|nightly|preview|canary|dev|snapshot|rc|experimental|test)\d*(?:$|[^a-z])/i.test(`${x.tag} ${x.name || ''}`);
-        for (const a of x.assets) a.p = classify(a, r.repo, t, x);
-        x.platforms = KNOWN.filter(p => x.assets.some(a => a.p === p));
-        if (!x.platforms.length || tags.has(x.tag)) return false;
+        if (!x.assets?.length || tags.has(x.tag)) return false;
+        for (const a of x.assets) a.p = sortFile(a, r.repo, t, x);
+        if (x.assets.every(a => a.p === 'extra')) for (const a of x.assets) a.p = 'other';
+        x.platforms = KINDS.filter(p => x.assets.some(a => a.p === p));
         tags.add(x.tag);
         return true;
       });
       if (rel.every(x => version(x.tag))) rel.sort(newest);
       else rel.sort((a,b) => Date.parse(b.date) - Date.parse(a.date) || numeric.compare(b.tag, a.tag));
       const stable = rel.filter(x => !x.pre);
-      const recommended = stable.length ? stable : rel;
+      const native = rel.filter(x => x.platforms.some(p => p !== 'other'));
+      const pick = native.length ? native : rel;
+      const settled = pick.filter(x => !x.pre);
+      const recommended = settled.length ? settled : pick;
       if (!recommended.length) return null;
       let id = slug(raw) || slug(owner) || 'app';
       if (ids.has(id)) id = slug(r.repo);
@@ -374,13 +391,13 @@
       app.mono = mono(app.name);
       const files = rel.flatMap(x => x.assets);
       app.byPlatform = {};
-      for (const p of KNOWN) {
+      for (const p of KINDS) {
         const supports = x => x.platforms.includes(p);
         const release = stable.find(supports) || rel.find(supports);
         if (release) app.byPlatform[p] = release;
       }
       app.platforms = Object.keys(app.byPlatform);
-      app.gets = files.reduce((n, a) => n + (a.p === 'other' ? 0 : a.c || 0), 0);
+      app.gets = files.reduce((n, a) => n + (a.p === 'extra' ? 0 : a.c || 0), 0);
       return app;
     }).filter(Boolean).sort((x, y) => new Date(latestOf(y).date) - new Date(latestOf(x).date));
   }
@@ -459,12 +476,11 @@
     b.textContent = a && !r.pre ? 'Get' : 'View';
     b.classList.toggle('download', !!a && !r.pre);
     if (r.pre) b.href = `#/${app.id}/${encodeURIComponent(r.tag)}`;
-    b.setAttribute('aria-label', a && !r.pre ? `Download ${app.name} ${r.tag} for ${PLAT[a.p]}` : `View ${app.name}`);
+    b.setAttribute('aria-label', a && !r.pre ? `Download ${app.name} ${r.tag}${a.p === 'other' ? '' : ` for ${PLAT[a.p]}`}` : `View ${app.name}`);
   }
 
-  const GLIDE = 'cubic-bezier(.2,.85,.25,1)', SPRING = 'cubic-bezier(.3,1.22,.45,1)';
+  const GLIDE = 'cubic-bezier(.2,.85,.25,1)', SPRING = 'linear(0,.081 5%,.255 10%,.451 15%,.631 20%,.776 25%,.882 30%,.953 35%,.996 40%,1.019 45%,1.027 50%,1.024 60%,1.013 70%,1.005 80%,1)';
 
-  // Where each shelf icon is right now, including mid-flight, so fast clicks never jump.
   function pose() {
     const shelf = $('.shelf', hero);
     if (!shelf) return null;
@@ -477,7 +493,7 @@
 
   function slide(els, d) {
     if (reduced.matches) return;
-    els.filter(Boolean).forEach((el, i) => el.animate([{ opacity: 0, transform: `translate3d(${d * 34}px,0,0)` }, { opacity: 1, transform: 'none' }], { duration: 420, delay: i * 32, easing: GLIDE, fill: 'backwards' }));
+    els.filter(Boolean).forEach((el, i) => el.animate([{ opacity: 0, transform: `translate3d(${d * 24}px,0,0)` }, { opacity: 1, transform: 'none' }], { duration: 420, delay: i * 32, easing: GLIDE, fill: 'backwards' }));
   }
 
   function carousel(before, ghosts, hue, d) {
@@ -485,12 +501,12 @@
     const rows = [...shelf.querySelectorAll('a')].map(el => ({ el, p: before.get(el.hash), x: el.offsetLeft, y: el.offsetTop + el.offsetHeight, w: el.offsetWidth, r: el.classList.contains('lean') ? -12 : 0 }));
     for (const { el, p, x, y, w, r } of rows) {
       el.fly?.cancel();
-      const from = p ? { translate: `${p.x - x}px ${p.y - y}px`, scale: p.w / w, rotate: p.r + 'deg', opacity: p.o } : { translate: `${d * 80}px 0px`, scale: .7, rotate: r + d * 14 + 'deg', opacity: 0 };
-      el.fly = el.animate([from, { translate: '0px 0px', scale: 1, rotate: r + 'deg', opacity: 1 }], { duration: 560, easing: SPRING });
+      const from = p ? { translate: `${p.x - x}px ${p.y - y}px`, scale: p.w / w, rotate: p.r + 'deg', opacity: p.o } : { translate: `${d * 80}px 0px`, scale: .82, rotate: r + d * 6 + 'deg', opacity: 0 };
+      el.fly = el.animate([from, { translate: '0px 0px', scale: 1, rotate: r + 'deg', opacity: 1 }], { duration: 720, easing: SPRING });
     }
     for (const g of ghosts) {
       shelf.append(g);
-      g.animate([{ opacity: 1 }, { opacity: 0, translate: `${-d * 70}px 0px`, scale: .7 }], { duration: 280, easing: 'ease-out', fill: 'forwards' }).onfinish = () => g.remove();
+      g.animate([{ opacity: 1 }, { opacity: 0, translate: `${-d * 60}px 0px`, scale: .84 }], { duration: 280, easing: 'ease-out', fill: 'forwards' }).onfinish = () => g.remove();
     }
     const veil = document.createElement('i');
     veil.className = 'veil hue';
@@ -524,7 +540,7 @@
     const qp = `<button class="more qr-open" data-send="${a.id}" aria-haspopup="dialog" title="Scan or copy link" aria-label="QR code for ${esc(a.name)} ${esc(r.tag)}">${QRI}</button>`;
     const html = `<div class="step"><p class="label">${r.pre ? 'Pre-release' : i ? 'Released' : 'Latest release'} · ${date(r.date)}</p>${nav(i, n, true)}</div><div class="pitch"><h1><a href="${to}">${esc(a.name)}</a></h1>${
       a.about ? `<p class="lead">${esc(a.about)}</p>` : ''}<div class="acts">${
-      f ? `<a class="cta" href="${esc(f.u)}">${glyph(f.p)}Get ${ARCHIVES.includes(ext(f.n)) ? ext(f.n).slice(1).toUpperCase() + ' · ' : ''}${esc(r.tag)} for ${PLAT[f.p]}</a><a class="more" href="${to}">All versions</a>${qp}`
+      f ? `<a class="cta" href="${esc(f.u)}">${glyph(f.p)}Get ${ARCHIVES.includes(ext(f.n)) ? ext(f.n).slice(1).toUpperCase() + ' · ' : ''}${esc(r.tag)}${f.p === 'other' ? '' : ` for ${PLAT[f.p]}`}</a><a class="more" href="${to}">All versions</a>${qp}`
         : `<a class="cta" href="${to}">View ${esc(r.tag)}</a><span class="plats">${a.platforms.map(glyph).join('')}</span>${qp}`
     }</div></div><div class="shelf">${stand(b, 'm')}${stand(a, 'l')}${stand(c, 'm lean')}</div>`;
     if (html === shown) return;
@@ -541,6 +557,7 @@
     S.hue = a.hue;
     S.dir = 0;
     patch(hero, html);
+    lean();
     if (before) carousel(before, ghosts, hue, d);
     refocus(hero);
   }
@@ -567,7 +584,7 @@
   }
 
   function matchesVersion(r) {
-    return (!S.compatible || r.platforms.includes(S.plat || S.host)) && (S.chan === 'all' || (S.chan === 'pre') === r.pre) && lc(`${r.tag} ${r.name || ''} ${r.platforms.join(' ')} ${r.assets.filter(a => a.p !== 'other').map(a => a.n).join(' ')}`).includes(lc(S.vq.trim()));
+    return (!S.compatible || r.platforms.includes(S.plat || S.host)) && (S.chan === 'all' || (S.chan === 'pre') === r.pre) && lc(`${r.tag} ${r.name || ''} ${r.platforms.join(' ')} ${r.assets.filter(a => a.p !== 'extra').map(a => a.n).join(' ')}`).includes(lc(S.vq.trim()));
   }
 
   function choose(app, r, push) {
@@ -642,15 +659,15 @@
     document.title = `${app.name} ${r.tag} · ${CFG.name}`;
     const main = best(r), wanted = S.plat || S.host;
     const warning = wanted && !main ? `<p role="status">No ${PLAT[wanted]} build for this version.${app.byPlatform[wanted] ? ` <a class="link" href="#/${app.id}/${encodeURIComponent(app.byPlatform[wanted].tag)}">View ${esc(app.byPlatform[wanted].tag)} for ${PLAT[wanted]}</a>` : ''}</p>` : '';
-    const groups = new Map([...KNOWN, 'other'].map(p => [p, r.assets.filter(a => a.p === p).sort(byRank)]));
+    const groups = new Map([...KINDS, 'extra'].map(p => [p, r.assets.filter(a => a.p === p).sort(byRank)]));
     const of = p => groups.get(p) || [];
-    const kinds = [...new Set([S.plat, S.host, ...KNOWN])].filter(p => of(p).length);
+    const kinds = [...new Set([S.plat, S.host, ...KINDS])].filter(p => of(p).length);
     const sel = kinds.includes(S.qp) ? S.qp : main?.p || kinds[0];
     const html = `<header><h2>${esc(r.tag)}</h2><p>${date(r.date)} · ${r.pre ? 'Pre-release' : 'Stable'}${r.name && r.name !== r.tag ? ' · ' + esc(r.name) : ''}</p></header>${warning}<div class="dls">${
       kinds.flatMap(p => of(p).map(a => `<a class="dl${a === main ? ' on' : ''}" href="${esc(a.u)}" title="${esc(a.n)}">${glyph(p)}<span><b>${PLAT[p]}</b><small>${[ext(a.n), a.k && 'full app', arch(a.n), size(a.s)].filter(Boolean).join(' · ')}</small>${of(p).length > 1 ? `<small class="variant">${esc(a.n)}</small>` : ''}</span></a>`)).join('')}</div>${
       sel ? `<section class="scan"><button class="code" aria-label="Enlarge QR code" aria-haspopup="dialog"></button><div class="scan-body"><h3 class="label">Scan or copy</h3>${kinds.length > 1 ? `<div class="chips">${kinds.map(p => `<button data-qp="${p}" aria-pressed="${p === sel}">${glyph(p)}${PLAT[p]}</button>`).join('')}</div>` : ''}<p class="fname"></p><div class="copy"><input readonly aria-label="Download link"><button class="btn" data-copy>${COPY}<span>Copy</span></button></div></div></section>` : ''}${
       r.body ? `<section class="notes"><h3 class="label">What’s new</h3>${md(r.body)}</section>` : ''}<section class="files"><h3 class="label">All files</h3>${
-      [...kinds, 'other'].filter(p => of(p).length).map(p => `<div class="group"><h4>${PLAT[p]}</h4>${of(p).map(a =>
+      [...kinds, 'extra'].filter(p => of(p).length).map(p => `<div class="group ${p}"><h4>${PLAT[p]}</h4>${of(p).map(a =>
         `<div class="file"><a href="${esc(a.u)}">${esc(a.n)}</a><span>${arch(a.n) || (a.k ? 'full app' : '')}</span><span>${size(a.s)}</span><span>${(a.c || 0).toLocaleString()} ↓</span>${qrb(a.u, a.n)}</div>`).join('')}</div>`).join('')
     }</section><p class="links">${[['Release page', r.url, 1], ['Source .zip', r.zip], ['Repository', 'https://github.com/' + app.repo, 1]].map(([t, u, x]) => `<span><a href="${esc(u)}"${x ? ' target="_blank" rel="noopener"' : ''}>${t}</a>${qrb(u, t)}</span>`).join('')}</p>`;
     const same = box.dataset.version === `${app.id}/${r.tag}` && box.dataset.target === (wanted || '');
@@ -740,9 +757,9 @@
     hero.hidden = !lead || !VIS.length;
     feature();
     $('#count').textContent = !APPS.length ? '' : n === APPS.length ? (n === 1 ? '1 app' : `${n} apps`) : `${n} of ${APPS.length}`;
-    empty.innerHTML = APPS.length ? S.plat && !S.q.trim() ? `No ${PLAT[S.plat]} builds found. <button class="btn" data-all>Show all apps</button>` : 'Nothing matches.'
+    empty.innerHTML = APPS.length ? S.plat && !S.q.trim() ? `No ${S.plat === 'other' ? 'other' : PLAT[S.plat]} builds found. <button class="btn" data-all>Show all apps</button>` : 'Nothing matches.'
       : lim ? `GitHub’s hourly limit is used up until ${stamp(net.until)}.${token() ? '' : '<button class="btn" data-prefs>Add a token</button>'}`
-      : net.ok ? 'No Windows, macOS, Linux or Android releases yet.' : 'GitHub is out of reach.';
+      : net.ok ? 'No releases with downloads yet.' : 'GitHub is out of reach.';
     empty.hidden = n > 0 || !S.ready;
   }
 
@@ -799,12 +816,12 @@
       patch(li, `<a class="tile" href="#/${app.id}">${ico(app)}<span class="name">${esc(app.name)}</span><span class="brief">${esc(app.about)}</span><span class="tech">${esc(app.stack || app.repo.split('/')[0])}</span></a><a class="gh" href="https://github.com/${esc(app.repo)}" target="_blank" rel="noopener" data-tip="${esc(app.repo)}" aria-label="Repository ${esc(app.repo)}">${GH}</a><div class="hits"></div><div class="foot"><span class="plats" role="img" aria-label="${app.platforms.map(p => PLAT[p]).join(', ')}">${app.platforms.map(glyph).join('')}</span><span class="ver">${esc(r.tag)}</span><a class="quick"></a></div>`, '.hits');
       if (!li.isConnected) {
         list.append(li);
-        if (!reduced.matches) li.animate([{ opacity: 0, transform: 'translateY(22px) scale(.97)' }, { opacity: 1, transform: 'none' }], { duration: 520, delay: Math.min(i, 8) * 38, easing: GLIDE, fill: 'backwards' });
+        if (!reduced.matches) li.animate([{ opacity: 0, transform: 'translateY(16px) scale(.985)' }, { opacity: 1, transform: 'none' }], { duration: 520, delay: Math.min(i, 8) * 38, easing: GLIDE, fill: 'backwards' });
       }
       cell(app);
     });
     previous.forEach(li => li.remove());
-    const chips = KNOWN.map(p => [p, APPS.filter(a => a.platforms.includes(p)).length]).filter(([, n]) => n);
+    const chips = KINDS.map(p => [p, APPS.filter(a => a.platforms.includes(p)).length]).filter(([, n]) => n);
     if (S.plat && !chips.some(([p]) => p === S.plat)) chips.push([S.plat, 0]);
     patch($('#plats'), chips.length ? `<button data-p="" aria-pressed="${!S.plat}">All</button>` + chips.map(([p, n]) => `<button data-p="${p}" aria-pressed="${S.plat === p}">${glyph(p)}${PLAT[p]}<sup>${n}</sup></button>`).join('') : '');
     update();
@@ -985,7 +1002,29 @@
     reflow(update);
   });
 
-  // Pointer light on cards and a gentle tilt on the shelf, at most once per frame.
+  const tilt = { x: 0, y: 0, tx: 0, ty: 0, t: 0, id: 0 };
+  function lean() {
+    const shelf = $('.shelf', hero);
+    if (shelf) shelf.style.transform = tilt.x || tilt.y ? `perspective(900px) rotateX(${tilt.x.toFixed(3)}deg) rotateY(${tilt.y.toFixed(3)}deg)` : '';
+  }
+  function settle(now) {
+    const k = 1 - Math.exp(-Math.min(Math.max(now - tilt.t, 0), 48) / 110);
+    tilt.t = now;
+    tilt.x += (tilt.tx - tilt.x) * k;
+    tilt.y += (tilt.ty - tilt.y) * k;
+    const done = Math.abs(tilt.tx - tilt.x) + Math.abs(tilt.ty - tilt.y) < .01;
+    if (done) { tilt.x = tilt.tx; tilt.y = tilt.ty; }
+    lean();
+    tilt.id = done ? 0 : requestAnimationFrame(settle);
+  }
+  function aim(x, y) {
+    tilt.tx = x;
+    tilt.ty = y;
+    if (tilt.id) return;
+    tilt.t = performance.now();
+    tilt.id = requestAnimationFrame(settle);
+  }
+
   let ray = 0, point;
   const track = e => {
     if (e.pointerType !== 'mouse' || reduced.matches) return;
@@ -999,13 +1038,14 @@
         card.style.setProperty('--my', point.clientY - b.top + 'px');
         return;
       }
-      const shelf = $('.shelf', hero), b = hero.getBoundingClientRect();
-      if (shelf && hero.contains(point.target)) shelf.style.transform = `perspective(900px) rotateX(${((point.clientY - b.top) / b.height - .5) * -9}deg) rotateY(${((point.clientX - b.left) / b.width - .5) * 14}deg)`;
+      if (!hero.contains(point.target)) return;
+      const b = hero.getBoundingClientRect();
+      aim(((point.clientY - b.top) / b.height - .5) * -6, ((point.clientX - b.left) / b.width - .5) * 10);
     });
   };
   list.addEventListener('pointermove', track, { passive: true });
   hero.addEventListener('pointermove', track, { passive: true });
-  hero.addEventListener('pointerleave', () => { cancelAnimationFrame(ray); ray = 0; const s = $('.shelf', hero); if (s) s.style.transform = ''; });
+  hero.addEventListener('pointerleave', () => { cancelAnimationFrame(ray); ray = 0; aim(0, 0); });
 
   document.addEventListener('click', e => {
     const g = e.target.closest('[data-go]');
@@ -1020,6 +1060,9 @@
   syncBtn.addEventListener('click', () => sync(true));
   det.addEventListener('click', () => detect(det.getAttribute('aria-pressed') !== 'true'));
   mq.addEventListener('change', icon);
+  const refresh = () => { if (S.ready && !S.busy && !document.hidden && Date.now() - net.t > TTL) sync(false); };
+  document.addEventListener('visibilitychange', refresh);
+  addEventListener('online', refresh);
 
   addEventListener('keydown', e => {
     if (prefs.open || transfer.open) return;

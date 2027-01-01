@@ -1,6 +1,8 @@
 @font-face{font-family:Geist;src:url(../fonts/geist.woff2) format('woff2');font-weight:100 900;font-display:swap}
 @font-face{font-family:'Geist Mono';src:url(../fonts/geist-mono.woff2) format('woff2');font-weight:100 900;font-display:swap}
 @property --h{syntax:'<number>';inherits:true;initial-value:165}
+@property --mx{syntax:'<length-percentage>';inherits:false;initial-value:20%}
+@property --my{syntax:'<length-percentage>';inherits:false;initial-value:0%}
 :root{
   color-scheme:light dark;
   --h:165;
@@ -22,7 +24,7 @@
   --mono:'Geist Mono',ui-monospace,"SF Mono","Cascadia Mono","Segoe UI Mono","Roboto Mono",Menlo,Consolas,monospace;
   --ease:cubic-bezier(.22,1,.36,1);
   --arrow:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10' fill='none' stroke='%23000' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 8 8 2M3.5 2H8v4.5'/%3E%3C/svg%3E");
-  --spring:linear(0,.009,.035 2.1%,.141 4.4%,.723 12.9%,.938 16.7%,1.017,1.077,1.121,1.149 24.3%,1.159,1.163,1.161,1.154 29.9%,1.129 32.8%,1.051 39.6%,1.017 43.1%,.991,.977 51%,.974 53.8%,.975 57.1%,.997 69.8%,1.003 76.9%,1.004 83.8%,1);
+  --spring:linear(0,.081 5%,.255 10%,.451 15%,.631 20%,.776 25%,.882 30%,.953 35%,.996 40%,1.019 45%,1.027 50%,1.024 60%,1.013 70%,1.005 80%,1);
 }
 :root,.hue{
   --acc:light-dark(oklch(62% .13 var(--h)),oklch(76% .11 var(--h)));
@@ -60,8 +62,8 @@ h1,h2,h3,h4,p{margin:0}
 
 main,footer{width:min(100% - 2.5rem,70rem);margin-inline:auto}
 .top{position:sticky;top:.75rem;z-index:5;display:flex;align-items:center;gap:.5rem 1rem;width:min(100% - 1.5rem,72rem);margin:.75rem auto 0;padding:.45rem .45rem .45rem 1.35rem;border:1px solid var(--line);border-radius:var(--pill);background:color-mix(in oklch,var(--card) 72%,transparent);backdrop-filter:blur(18px) saturate(1.32);-webkit-backdrop-filter:blur(18px) saturate(1.32);box-shadow:inset 0 1px 0 var(--glint),0 .5rem 1rem -.75rem var(--shade),0 2.5rem 3.5rem -2.75rem var(--shade)}
-.busy .top::after{content:'';position:absolute;inset:auto 2rem 0;height:1.5px;border-radius:var(--pill);background:linear-gradient(90deg,transparent,var(--acc),transparent) no-repeat;background-size:40% 100%;animation:scan 1.6s var(--ease) infinite}
-@keyframes scan{from{background-position:-70% 0}to{background-position:170% 0}}
+.busy .top::after{content:'';position:absolute;inset:auto auto 0 2rem;width:30%;height:1.5px;border-radius:var(--pill);background:linear-gradient(90deg,transparent,var(--acc),transparent);animation:scan 1.8s cubic-bezier(.45,0,.55,1) infinite}
+@keyframes scan{from{opacity:0;transform:translateX(0)}20%,80%{opacity:1}to{opacity:0;transform:translateX(200%)}}
 .mark{display:inline-flex;align-items:center;gap:.6rem;font:700 1.15rem/1 var(--sans);letter-spacing:-.035em;transition:opacity .25s}
 .mark:hover{opacity:.7}
 .mark svg{height:1.3rem;width:auto;overflow:visible}
@@ -146,8 +148,10 @@ sup{font:500 .625rem/1 var(--mono);opacity:.6;vertical-align:baseline}
 .app:has(.tile:focus-visible){outline:2px solid var(--pen);outline-offset:3px}
 .grid:not(.again) .app{animation:rise .8s var(--ease) both;animation-delay:calc(var(--i)*50ms)}
 @keyframes rise{from{opacity:0;transform:translateY(.9rem) scale(.985)}}
-.grid .app.ghost{min-height:13.5rem;border-color:transparent;box-shadow:none;background:linear-gradient(100deg,var(--sub) 40%,var(--card) 50%,var(--sub) 60%) 0 0/300% 100%;animation:sheen 1.5s linear infinite}
-@keyframes sheen{from{background-position:100% 0}to{background-position:0 0}}
+.grid .app.ghost{min-height:13.5rem;border-color:transparent;box-shadow:none;background:var(--sub);overflow:hidden;animation:none}
+.app.ghost::before{z-index:0;opacity:1;background:linear-gradient(100deg,transparent 25%,var(--card) 50%,transparent 75%);animation:sheen 1.7s cubic-bezier(.45,0,.55,1) infinite}
+.app.ghost::after{display:none}
+@keyframes sheen{from{transform:translateX(-100%)}to{transform:translateX(100%)}}
 .tile{display:grid;gap:.3rem;min-width:0;outline:0}
 .tile::after{content:'';position:absolute;inset:0;border-radius:inherit}
 .tile .ico{--s:4.25rem;margin-bottom:.9rem;transition:scale .7s var(--spring),rotate .7s var(--spring)}
@@ -267,7 +271,7 @@ sup{font:500 .625rem/1 var(--mono);opacity:.6;vertical-align:baseline}
 .lit .code::after{animation:sweep 1s var(--ease)}
 .lit .code svg{animation:develop .7s var(--ease) both}
 @keyframes sweep{from{translate:0 -100%;opacity:1}80%{opacity:1}to{translate:0 265%;opacity:0}}
-@keyframes develop{from{opacity:0;scale:.94;filter:blur(5px)}}
+@keyframes develop{from{opacity:0;scale:.97}}
 @keyframes ring{from{box-shadow:0 0 0 0 color-mix(in oklch,var(--acc) 60%,transparent),0 1.4rem 2rem -1.5rem var(--shade)}60%{box-shadow:0 0 0 .8rem transparent,0 1.4rem 2rem -1.5rem var(--shade)}}
 .phead h1+p{animation:glide .3s var(--ease) both}
 .phead .meta,.phead .spec,.phead .src{animation:glide .3s var(--ease) both}
@@ -292,8 +296,8 @@ sup{font:500 .625rem/1 var(--mono);opacity:.6;vertical-align:baseline}
 .qp[open] .pop{animation:bloom .5s var(--spring)}
 @keyframes bloom{from{opacity:0;translate:-50% .5rem;scale:.92}}
 @supports (animation-timeline:scroll()){
-  .top{animation:dock linear both;animation-timeline:scroll();animation-range:0 5rem}
-  @keyframes dock{to{background-color:color-mix(in oklch,var(--card) 88%,transparent);border-color:var(--edge)}}
+  .top::before{content:'';position:absolute;z-index:-1;inset:-1px;border-radius:inherit;background:color-mix(in oklch,var(--card) 55%,transparent);box-shadow:inset 0 0 0 1px var(--edge);opacity:0;pointer-events:none;animation:dock linear both;animation-timeline:scroll();animation-range:0 5rem}
+  @keyframes dock{to{opacity:1}}
 }
 
 footer{margin-top:auto;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.75rem 1.5rem;padding-block:6rem 2.5rem;line-height:1.5;font-variant-numeric:tabular-nums}
@@ -302,11 +306,11 @@ footer{margin-top:auto;display:flex;flex-wrap:wrap;align-items:center;justify-co
 
 dialog{width:min(100% - 1.5rem,30rem);max-height:calc(100dvh - 1.5rem);padding:0;border:1px solid var(--line);border-radius:1.9rem;background:var(--card);color:var(--ink);box-shadow:var(--float),0 3rem 5rem -2rem var(--shade);opacity:0;translate:0 1.5rem;scale:.96;transition:opacity .3s,translate .6s var(--ease),scale .6s var(--ease),overlay .6s allow-discrete,display .6s allow-discrete}
 dialog[open]{opacity:1;translate:0;scale:1}
-dialog::backdrop{background:oklch(15% .02 285/0);backdrop-filter:blur(0);transition:background-color .5s,backdrop-filter .5s,overlay .5s allow-discrete,display .5s allow-discrete}
-dialog[open]::backdrop{background:oklch(15% .02 285/.4);backdrop-filter:blur(10px)}
+dialog::backdrop{background:oklch(15% .02 285/.42);backdrop-filter:blur(6px);opacity:0;transition:opacity .35s ease-out,overlay .35s allow-discrete,display .35s allow-discrete}
+dialog[open]::backdrop{opacity:1}
 @starting-style{
   dialog[open]{opacity:0;translate:0 1.5rem;scale:.96}
-  dialog[open]::backdrop{background:oklch(15% .02 285/0);backdrop-filter:blur(0)}
+  dialog[open]::backdrop{opacity:0}
 }
 .sheet{display:grid;gap:1.6rem;padding:1.6rem}
 .sheet header{display:flex;align-items:center;justify-content:space-between}
@@ -323,7 +327,7 @@ dialog[open]::backdrop{background:oklch(15% .02 285/.4);backdrop-filter:blur(10p
   .app:hover .tile .ico::before,.shelf a:hover .ico::before{translate:130% 0;transition:translate .9s var(--ease)}
   .dl:hover .g{translate:0 2px}
   .app:not(.ghost):hover::before,.app:not(.ghost):hover::after{opacity:1}
-  .app:hover .tile .ico{scale:1.07;rotate:-3deg}
+  .app:hover .tile .ico{scale:1.045;rotate:-1.5deg}
   .shelf a:hover{translate:0 -6px}
   .cta:hover,.acts .more:hover,.dl:hover{translate:0 -2px}
   .dl:hover{border-color:var(--edge)}
@@ -511,7 +515,6 @@ html{scrollbar-gutter:stable}
   #plats{overflow-x:auto}
 }
 
-/* Stage: featured app, arrows and shelf */
 body::before,body::after{transform:translateZ(0)}
 .hero{--stage:light-dark(oklch(83% .1 var(--h)),oklch(40% .1 var(--h)));--deep:light-dark(oklch(88% .075 calc(var(--h) + 38)),oklch(30% .085 calc(var(--h) + 38)));box-shadow:inset 0 1px 0 var(--glint),0 2px 3px -2px var(--shade),0 2.5rem 4rem -3rem color-mix(in oklch,var(--pen) 60%,var(--shade))}
 .hero::before,.veil{background:radial-gradient(ellipse 46% 80% at 76% 46%,var(--stage),transparent 100%),radial-gradient(ellipse 50% 75% at 104% 104%,var(--deep),transparent),radial-gradient(ellipse 45% 55% at 38% 112%,var(--wash),transparent)}
@@ -523,7 +526,7 @@ body::before,body::after{transform:translateZ(0)}
 @media(prefers-color-scheme:dark){:root:not([data-theme=light]) :is(.hero,.phead)::after{opacity:.16}}
 .hero .step{display:contents}
 .hero .step>.label{justify-self:start}
-.shelf{transition:transform .5s var(--ease);will-change:transform}
+.shelf{will-change:transform}
 .shelf a{transform-origin:0 100%}
 .shelf .gone{pointer-events:none}
 .shelf::before{inset:-45% -12% -30%;opacity:.42;background:radial-gradient(closest-side,var(--acc),transparent)}
@@ -546,7 +549,7 @@ body::before,body::after{transform:translateZ(0)}
 }
 @keyframes run{45%{transform:translateX(calc(var(--w,1)*2.6rem));opacity:1}46%{transform:translateX(calc(var(--w,1)*-2.6rem));opacity:0}100%{transform:none;opacity:1}}
 
-/* Cards: color at rest, light that follows the pointer */
+.app::before,.app::after{--mx:inherit;--my:inherit}
 .grid .app{background:radial-gradient(ellipse 75% 65% at 0 0,color-mix(in oklch,var(--wash) 85%,transparent),transparent),var(--card);box-shadow:inset 0 1px 0 var(--glint),0 2px 3px -2px var(--shade),0 1.4rem 2rem -1.8rem color-mix(in oklch,var(--pen) 45%,var(--shade))}
 .app::before{background:radial-gradient(15rem circle at var(--mx,20%) var(--my,0),color-mix(in oklch,var(--acc) 20%,transparent),transparent)}
 .app::after{z-index:0;inset:-1px;padding:1.5px;box-shadow:none;background:radial-gradient(13rem circle at var(--mx,20%) var(--my,0),var(--acc),transparent);mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
@@ -574,6 +577,22 @@ body::before,body::after{transform:translateZ(0)}
   .hero .nav{order:-1;justify-self:center;gap:.8rem}
   .tile .ico{--s:3.6rem}
 }
+.foot{border-top-color:color-mix(in oklch,var(--pen) 12%,var(--line))}
+.foot .plats .g,.chips .g,.dl .g{transition:color .25s,translate .5s var(--spring)}
+.quick{box-shadow:inset 0 1px 0 var(--glint),inset 0 0 0 1px color-mix(in oklch,var(--pen) 14%,transparent)}
+.chips [aria-pressed=true] .g{color:var(--pen)}
+.dl.on .g{color:color-mix(in oklch,var(--bg) 70%,var(--acc))}
+.dl.on{background:color-mix(in oklch,var(--ink) 90%,var(--acc));box-shadow:inset 0 1px 0 oklch(100% 0 0/.2),0 1.2rem 1.8rem -1.2rem color-mix(in oklch,var(--pen) 70%,transparent)}
+.scan{box-shadow:inset 0 1px 0 var(--glint),0 1.4rem 2rem -1.9rem var(--shade)}
+.notes strong{font-weight:620;color:var(--ink)}
+.group h4{display:flex;align-items:center;gap:.8rem}
+.group h4::after{content:'';flex:1;height:1px;background:linear-gradient(90deg,var(--line),transparent)}
+.group.extra .file a:not(:hover){color:var(--dim)}
+.empty{padding:3.5rem 1.5rem;border:1px solid var(--line);border-radius:1.55rem;background:radial-gradient(ellipse 60% 90% at 0 0,var(--wash),transparent),var(--card);text-align:center}
+.empty .btn{margin-inline:auto}
+#plats{scrollbar-width:none}
+#plats::-webkit-scrollbar{display:none}
+@media(min-width:46.01rem){.vers{padding-bottom:1.1rem;mask-image:linear-gradient(#000 calc(100% - 1.2rem),transparent)}}
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{animation:none!important;transition:none!important}
 }
